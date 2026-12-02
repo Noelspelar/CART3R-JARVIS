@@ -21,15 +21,48 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Build and test Windows application
+      - name: Find the Gradle project
+        id: locate
         shell: pwsh
-        working-directory: CART3R-JARVIS-Windows-Build-Ready/CART3R.JARVIS-Gradle
-        run: .\gradlew.bat clean test packageExe
+        run: |
+          $wrappers = Get-ChildItem -Path $env:GITHUB_WORKSPACE -Filter 'gradlew.bat' -File -Recurse -ErrorAction SilentlyContinue |
+            Where-Object { Test-Path (Join-Path $_.DirectoryName 'build.gradle.kts') }
+
+          $project = $wrappers |
+            Where-Object { $_.Directory.Name -eq 'CART3R.JARVIS-Gradle' } |
+            Select-Object -First 1
+
+          if (-not $project) {
+            $project = $wrappers | Select-Object -First 1
+          }
+
+          if (-not $project) {
+            throw 'Could not find gradlew.bat next to build.gradle.kts anywhere in the repository.'
+          }
+
+          "project_dir=$($project.Directory.FullName)" >> $env:GITHUB_OUTPUT
+          Write-Host "Using Gradle project: $($project.Directory.FullName)"
+
+      - name: Build and test Windows application
+        id: build
+        shell: pwsh
+        env:
+          PROJECT_DIR: ${{ steps.locate.outputs.project_dir }}
+        run: |
+          & (Join-Path $env:PROJECT_DIR 'gradlew.bat') clean test packageExe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $app = Join-Path $env:PROJECT_DIR 'build\dist\CART3R.JARVIS'
+          if (-not (Test-Path (Join-Path $app 'CART3R.JARVIS.exe'))) {
+            throw "Build finished but CART3R.JARVIS.exe was not found in $app"
+          }
+
+          "artifact_dir=$app" >> $env:GITHUB_OUTPUT
 
       - name: Upload Windows application
         uses: actions/upload-artifact@v4
         with:
           name: CART3R.JARVIS-Windows-x64
-          path: CART3R-JARVIS-Windows-Build-Ready/CART3R.JARVIS-Gradle/build/dist/CART3R.JARVIS/
+          path: ${{ steps.build.outputs.artifact_dir }}
           if-no-files-found: error
           retention-days: 14
