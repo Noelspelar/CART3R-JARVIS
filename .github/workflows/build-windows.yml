@@ -1,0 +1,35 @@
+name: Build CART3R.JARVIS for Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Build and test Windows application
+        shell: pwsh
+        working-directory: CART3R-JARVIS-Windows-Build-Ready/CART3R.JARVIS-Gradle
+        run: .\gradlew.bat clean test packageExe
+
+      - name: Upload Windows application
+        uses: actions/upload-artifact@v4
+        with:
+          name: CART3R.JARVIS-Windows-x64
+          path: CART3R-JARVIS-Windows-Build-Ready/CART3R.JARVIS-Gradle/build/dist/CART3R.JARVIS/
+          if-no-files-found: error
+          retention-days: 14
