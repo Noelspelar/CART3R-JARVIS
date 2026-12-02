@@ -48,8 +48,9 @@ jobs:
         shell: pwsh
         env:
           PROJECT_DIR: ${{ steps.locate.outputs.project_dir }}
+        working-directory: ${{ steps.locate.outputs.project_dir }}
         run: |
-          & (Join-Path $env:PROJECT_DIR 'gradlew.bat') clean test packageExe
+          .\gradlew.bat clean test packageExe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
           $app = Join-Path $env:PROJECT_DIR 'build\dist\CART3R.JARVIS'
